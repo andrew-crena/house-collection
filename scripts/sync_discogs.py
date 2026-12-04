@@ -2,7 +2,11 @@
 """Sync a public Discogs collection into data/collection.json.
 
 Usage:  python3 scripts/sync_discogs.py [username]
-Env:    DISCOGS_TOKEN (optional personal access token; raises the rate limit)
+Env:    DISCOGS_TOKEN (required personal access token)
+
+Discogs began requiring authentication on every API endpoint in early
+December 2026, including public releases and profiles, so the sync no
+longer works anonymously.
 
 Release details (tracklists, credits) are cached in data/releases/, so a
 nightly run only fetches records added since the last one. Standard library
@@ -18,6 +22,14 @@ CACHE = os.path.join(DATA, 'releases')
 UA = 'AndrewCrenaHouseCollection/1.0 +https://andrew-crena.github.io/house-collection/'
 PAUSE = 1.1 if TOKEN else 2.6          # stay under 60/min authenticated, 25/min anonymous
 
+NO_TOKEN_HINT = (
+    'Discogs requires authentication on every endpoint, so the sync cannot run without a token.\n'
+    '  Create one at discogs.com -> Settings -> Developers, then add it as a repository secret\n'
+    '  named DISCOGS_TOKEN under Settings -> Secrets and variables -> Actions.')
+BAD_TOKEN_HINT = (
+    'DISCOGS_TOKEN is set but Discogs rejected it. Check it is still valid at\n'
+    '  discogs.com -> Settings -> Developers, then update the DISCOGS_TOKEN secret.')
+
 def get(url, tries=5):
     for i in range(tries):
         req = urllib.request.Request(url, headers={'User-Agent': UA, **({'Authorization': 'Discogs token=' + TOKEN} if TOKEN else {})})
@@ -28,6 +40,9 @@ def get(url, tries=5):
         except urllib.error.HTTPError as e:
             if e.code == 429 or e.code >= 500:
                 time.sleep(10 * (i + 1)); continue
+            if e.code in (401, 403):
+                raise SystemExit(f'Discogs refused the request ({e.code}). ' +
+                                 (BAD_TOKEN_HINT if TOKEN else NO_TOKEN_HINT))
             raise
         except urllib.error.URLError:
             time.sleep(5 * (i + 1))
@@ -74,6 +89,9 @@ def match_tracks(releases):
     return n
 
 def main():
+    # Fail here rather than after a page of traceback: every endpoint needs auth.
+    if not TOKEN:
+        raise SystemExit('No DISCOGS_TOKEN is set. ' + NO_TOKEN_HINT)
     os.makedirs(CACHE, exist_ok=True)
     items, page = [], 1
     while True:
