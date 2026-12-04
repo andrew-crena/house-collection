@@ -19,7 +19,7 @@ My records (from Discogs), the labels behind them, and the tracks I play, with B
 
 Add it to your collection on Discogs. The sync runs every morning and commits the update; the site rebuilds itself. To sync right away: GitHub → **Actions** → **Sync Discogs collection** → **Run workflow**.
 
-Optional: create a personal access token at discogs.com → Settings → Developers and save it as a repository secret named `DISCOGS_TOKEN` (Settings → Secrets and variables → Actions). The sync works without it; with it, it runs faster and is less likely to be rate-limited.
+**Required:** create a personal access token at discogs.com → Settings → Developers and save it as a repository secret named `DISCOGS_TOKEN` (Settings → Secrets and variables → Actions). Discogs began requiring authentication on every API endpoint in early December 2026, including public releases and profiles, so the sync cannot run without one.
 
 ## Writing a liner note
 
